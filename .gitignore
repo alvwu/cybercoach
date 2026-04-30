@@ -1,0 +1,38 @@
+# Secrets — never commit
+.streamlit/secrets.toml
+.env
+.env.*
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Streamlit
+.streamlit/cache/
+
+# Third-party datasets — downloaded by each user, not redistributed
+# See DATA_LICENSES.md and the "Threat Intelligence Data" section of README.md
+data/*.csv
+
