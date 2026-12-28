@@ -1,11 +1,17 @@
 type Mode = "message"|"url"|"screenshot";
 type Level = "few"|"caution"|"high";
-type Result = {level:Level,preview:{message:string,signals:string[]},votes:string[],models:string[]};
+type Result = {level:Level,preview:{context:string[],signals:string[]},votes:string[],models:string[]};
 type WorkerOCR = {recognize:(file:File)=>Promise<{data:{text:string}}>, terminate:()=>Promise<void>};
 type OCR = {createWorker:(lang:string,mode:number,opts:object)=>Promise<WorkerOCR>};
 
 async function readImage(file:File) {
   if(!["image/jpeg","image/png"].includes(file.type)||file.size>5*1024*1024) throw Error();
+  const header=new Uint8Array(await file.slice(0,24).arrayBuffer());
+  const png=file.type==="image/png";
+  const signature=png?[137,80,78,71,13,10,26,10]:[255,216,255];
+  if(header.length<24 || signature.some((byte,i)=>header[i]!==byte)) throw Error();
+  const view=new DataView(header.buffer);
+  if(png && view.getUint32(16)*view.getUint32(20)>12000000) throw Error();
   const bitmap=await createImageBitmap(file);
   const pixels=bitmap.width*bitmap.height;
   bitmap.close();
@@ -33,6 +39,8 @@ export function connect(){
   const image=get("image") as HTMLInputElement;
   const modes:Mode[]=["message","url","screenshot"];
   let mode:Mode="message", es=false, version=0;
+  let demo=false;
+  const done=new Set<number>();
   let history:Level[]=[];
   let result:Result|undefined;
   const t=(a:string,b:string)=>es?b:a;
@@ -73,29 +81,80 @@ export function connect(){
     put("hint",t("English PNG or JPEG up to 5 MB. Your browser reads the image here. Edit the text before checking.","PNG o JPEG en inglés de hasta 5 MB. El navegador lee la imagen aquí. Edita el texto antes de enviarlo."));
     put("lang",t("Español","English"));
     put("contrast",t("Contrast","Contraste"));
-    put("tag",t("SCAM CHECKER","DETECTOR DE ESTAFAS"));
-    put("heading",t("Does this look suspicious?","¿Parece sospechoso?"));
-    put("subtitle",t("Take a moment to check before you reply, click or pay.","Revisa antes de responder, hacer clic o pagar."));
-    put("sample",t("Try an example","Ver ejemplo"));
+    put("tag",t("YOUR PERSONAL SCAM COACH","TU GUÍA CONTRA ESTAFAS"));
+    put("heading",t("Pause. Check.","Pausa. Revisa."));
+    put("act",t("Act.","Actúa."));
+    put("subtitle",t("Spot the warning signs before you reply, send money or share a password.","Detecta señales antes de responder, enviar dinero o compartir una clave."));
+    put("question",t("What feels off?","¿Qué te preocupa?"));
+    put("private",t("Before you send","Antes de enviar"));
+    put("sample",t("Try a sample","Ver ejemplo"));
+    get("size").setAttribute("aria-label", t("Larger text","Texto grande"));
     put("clear",t("Clear","Borrar"));
-    put("privacy",t("Only the text above and check type go to CyberCoach. Remove private details first. AI is off for this check.","Solo se envían el texto y el tipo de revisión a CyberCoach. Quita datos privados. Sin IA en esta revisión."));
+    put("privacy",t("CyberCoach receives the text above and check type. Remove private details first. AI is off for this check.","Solo se envían el texto y el tipo de revisión a CyberCoach. Quita datos privados. Sin IA en esta revisión."));
     put("about",t("How does this work?","¿Cómo funciona?"));
     put("info",t("CyberCoach checks English wording and link patterns on its server without opening links. It can miss scams or flag genuine messages. Recent results disappear on refresh.","El servidor analiza texto en inglés y patrones de enlaces sin abrirlos. Puede equivocarse. Al recargar se borra el historial."));
     put("recent",t("Recent checks","Revisiones recientes"));
     put("erase",t("Clear history","Borrar historial"));
     list("history",history.map(level));
+    get("form").hidden=!!result;
+    get("coach").classList.toggle("showing",!!result);
     if(!result)return;
     const {preview,models,votes}=result;
     get("result").hidden=false;
-    put("rules",t("PATTERN CHECK","PATRONES"));
+    get("result").dataset.risk=result.level;
+    put("back",t("Edit input","Editar"));
+    put("again",t("New check","Otra revisión"));
+    put("rules",demo?t("SAMPLE • RULES","EJEMPLO • REGLAS"):t("PATTERN CHECK","PATRONES"));
     put("risk",level(result.level));
-    list("signals",preview.signals.map(s=>evidence[s]?.[Number(es)]||t("Unusual link","Enlace inusual")));
-    put("note",t("This check can miss scams or flag genuine messages. It cannot confirm who sent this.","Puede haber errores. No se verifica la identidad del remitente."));
-    put("next",t("What to do next","Qué hacer ahora"));
-    put("action",t("Avoid links in the message. Open the official app or call a number you already trust. Never share a login code.","Evita abrir enlaces. Usa la aplicación oficial o llama a un número de confianza. Nunca compartas códigos de acceso."));
+    put("note",t("Patterns can be misleading. We can’t confirm who sent this.","Los patrones pueden engañar. No sabemos quién lo envió."));
+    put("why",t("What stood out","Señales"));
+    const why:Record<string,string>={
+      urgency:t("A deadline can rush you into skipping a safety check.","La prisa puede impedir que verifiques."),
+      credential_ask:t("Someone could use login details to take over an account.","Alguien podría usar tus datos para acceder a tu cuenta."),
+      ip_address_url:t("An IP address makes the organization behind a link harder to recognize.","Una dirección IP dificulta reconocer a la organización."),
+      shortened_url:t("You can’t see which site will open.","No sabes qué sitio se abrirá."),
+      sender_spoof:t("A display name alone doesn’t prove identity.","El nombre no confirma la identidad."),
+      domain_mismatch:t("The named organization may not own this site.","Quizá la organización no sea dueña del sitio."),
+      suspicious_tld:t("The ending alone doesn’t establish fraud. Verify the whole address.","Verifica la dirección completa. El sufijo no prueba fraude."),
+      homoglyph:t("A small spelling change can imitate a familiar site.","Una letra puede imitar otro sitio."),
+      excessive_subdomains:t("Long names can hide the part that identifies the site.","Un nombre largo puede ocultar el dominio.")
+    };
+    const signals=preview.signals;
+    get("signals").textContent="";
+    for(const s of signals){
+      const item=document.createElement("li"), title=document.createElement("b");
+      title.textContent=evidence[s]?.[Number(es)]||t("Unusual pattern","Patrón inusual");
+      item.append(title,why[s]||"");
+      get("signals").append(item);
+    }
+    if(!signals.length)list("signals",[t("No familiar warning signs. New scams can slip through.","Sin señales conocidas. Podría ser una estafa nueva.")]);
+    put("next",t("Your next steps","Qué hacer ahora"));
+    const credentials=signals.includes("credential_ask");
+    const link=mode==="url"||signals.some(s=>s.includes("url")||s.includes("domain")||s==="homoglyph"||s==="suspicious_tld");
+    const steps=[
+      credentials?t("Keep passwords and codes private.","No compartas claves ni códigos."):
+        signals.includes("urgency")?t("Pause before replying or paying.","Espera antes de responder o pagar."):t("Verify the source independently.","Verifica la fuente por separado."),
+      link?t("Skip the link. Open the official app yourself.","Evita el enlace. Abre la aplicación oficial."):t("Call a number you already trust.","Llama a un número de confianza."),
+      credentials?t("Already shared a password? Change it in the official app.","Si compartiste una clave, cámbiala en la aplicación oficial."):t("Report suspicious requests through the official support channel.","Informa al canal de asistencia oficial si sospechas fraude.")
+    ];
+    get("action").textContent="";
+    steps.forEach((step,i)=>{
+      const label=document.createElement("label"), box=document.createElement("input"), caption=document.createElement("span");
+      box.type="checkbox"; box.checked=done.has(i);
+      box.onchange=()=>{if(box.checked)done.add(i);else done.delete(i)};
+      caption.textContent=step;
+      label.append(box,caption);get("action").append(label);
+    });
+    const expected={high:"HIGH",few:"LOW",caution:"UNCLEAR"}[result.level];
+    const valid=votes.filter(v=>v!=="UNAVAILABLE");
+    put("comparison",!votes.length?t("Rules only • No AI review requested.","Solo reglas • Sin revisión de IA."):
+      !valid.length?t("AI unavailable. Showing rules only.","IA no disponible. Solo reglas."):
+      result.level==="caution"||valid.includes("UNCLEAR")?t("Inconclusive comparison. Verify independently.","Comparación no concluyente. Verifica por separado."):
+      valid.every(v=>v===expected)?t("Available AI estimates match the rules. Errors are still possible.","La IA disponible coincide con las reglas. Puede haber errores."):
+      t("AI and rules differ. Verify independently before acting.","La IA y las reglas difieren. Verifica antes de actuar."));
     get("remote").hidden=!models.length||!!votes.length;
     put("summary",t("Optional AI review","Revisión opcional con IA"));
-    put("warning",t("Checking again sends your text to CyberCoach and this preview to the providers below. Masking can miss details. Review carefully.","Se reenviará el texto a CyberCoach y esta vista a los proveedores. Revisa posibles datos privados.")+" "+models.join(", "));
+    put("warning",t("Checking again sends your text to CyberCoach and only these categories to the providers below. AI sees no original wording.","Se reenviará el texto a CyberCoach y solo las categorías a los proveedores.")+" "+models.join(", "));
     put("preview",JSON.stringify(preview,null,2));
     put("ai",t("Send preview","Enviar vista previa"));
     put("votes",votes.length?t("AI estimates • ","Estimaciones IA • ")+votes.map((v,i)=>models[i]+" — "+v).join(", "):"");
@@ -103,6 +162,7 @@ export function connect(){
   }
   function reset(clear=true){
     version++;
+    done.clear();demo=false;get("form").hidden=false;get("coach").classList.remove("showing");
     result=undefined;
     get("result").hidden=true;
     (get("remote") as HTMLDetailsElement).open=false;
@@ -122,22 +182,22 @@ export function connect(){
     busy(true);put("status",t("Checking…","Revisando…"));
     try{
       const response=await fetch("/api/check",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({kind:mode,text:input.value,ai}),signal:AbortSignal.timeout?.(35000)});
+        body:JSON.stringify({kind:mode,text:input.value,ai,consent:ai?{preview:result?.preview,models:result?.models}:null}),signal:AbortSignal.timeout?.(35000)});
       if(!response.ok)throw Error();
       const data:Result=await response.json();
       if(version!==current)return;
       result=data;
       if(!ai)history=[data.level,...history].slice(0,10);
-      put("status","");render();get("risk").focus();
+      put("status","");render();get("risk").focus();window.scrollTo(0,0);
     }catch{
-      if(version===current)put("status",t("Couldn’t check. Check the input (links need http:// or https://) or try later.","No se pudo revisar. Verifica el texto o el enlace e inténtalo más tarde."));
+      if(version===current)put("status",ai?t("AI review unavailable. Check again before retrying.","IA no disponible. Revisa de nuevo."):t("Couldn’t check. Check the input (links need http:// or https://) or try later.","No se pudo revisar. Verifica el texto o el enlace e inténtalo más tarde."));
     }finally{if(version===current)busy(false)}
   }
   modes.forEach(m=>get(m).onclick=()=>{if(mode!==m){mode=m;reset();render()}});
   input.oninput=()=>reset(false);
   get("sample").onclick=()=>{
     input.value=mode==="url"?"https://192.0.2.1":"Urgent! Act now to verify your account. Enter your password at https://192.0.2.1";
-    reset(false);
+    reset(false);demo=true;input.focus();
   };
   image.onchange=async()=>{
     const file=image.files?.[0];reset();if(!file)return;
@@ -151,6 +211,8 @@ export function connect(){
       if(version===current){busy(false);put("status",t("Couldn’t read image. Paste text instead.","No se pudo leer. Pega el texto."))}
     }
   };
+  get("back").onclick=()=>{reset(false);input.focus()};
+  get("again").onclick=()=>{reset();input.focus()};
   get("scan").onclick=()=>scan();
   get("ai").onclick=()=>scan(true);
   get("clear").onclick=()=>reset();
@@ -162,7 +224,7 @@ export function connect(){
   get("report").onclick=()=>{
     const a=document.createElement("a");
     a.download="CyberCoach.txt";
-    a.href=URL.createObjectURL(new Blob([["rules","risk","signals","note","action","votes"].map(id=>get(id).innerText).join("\n")],{type:"text/plain"}));
+    a.href=URL.createObjectURL(new Blob([["rules","risk","signals","note","action","comparison","votes"].map(id=>get(id).innerText).join("\n")],{type:"text/plain"}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   };
   render();
