@@ -86,6 +86,40 @@ def check_urgency(text: str) -> list[dict]:
     return []
 
 
+# Match explicit requests separately from mere mentions. Remove only the
+# protective clause so an appended request is still checked.
+def without_safety_reminders(text: str) -> str:
+    return re.sub(
+        r"\b(?:never|do not|don['’]t)\s+(?:send|share|give|disclose)\s+"
+        r"(?:(?:your|a|the)\s+)?(?:passwords?|(?:one[- ]time |verification |security |login |access )?codes?|otp)"
+        r"(?:\s+(?:or|and)\s+(?:your\s+)?(?:passwords?|(?:one[- ]time |verification |security |login |access )?codes?|otp))?\b",
+        " ", text, flags=re.I)
+
+
+def check_requests(text: str) -> list[dict]:
+    findings = []
+
+    def flag(kind, severity="high"):
+        findings.append({"type": kind, "severity": severity, "detail": kind})
+
+    text = re.sub(r"\b(?:never|do not|don['’]t)\s+(?:send|tell|text|give|share|forward|read|reply with|buy|pay|wire|transfer)\b", " ", text)
+    request = r"\b(?:send|tell|text|give|share|forward|read|reply with)\s+"
+    secret = r"(?:password|otp|(?:one[- ]time|verification|security|login|access) code)s?\b"
+    if re.search(request + r"(?:(?:me|us|your|the|a|my)\s+){0,3}" + secret, text):
+        flag("secret_request")
+    gift = re.search(r"\bgift\s*cards?\b", text)
+    if gift and re.search(r"\b(?:buy|purchase|get|pick up)\b[^.!?\n]{0,45}\bgift\s*cards?\b", text):
+        flag("gift_purchase")
+    if gift and re.search(request + r"[^.!?\n]{0,55}\b(?:codes?|pins?|numbers?|photos?|pictures?)\b", text):
+        flag("gift_transfer")
+    if re.search(r"\b(?:send|wire|transfer)\s+(?:(?:me|us|some|the)\s+){0,2}(?:money|funds|cash|crypto|\$[0-9])", text):
+        flag("money_request", "medium")
+    if re.search(r"\b(?:prize|lottery|winnings|sweepstakes|jackpot)\b", text) and re.search(
+            r"\b(?:pay|deposit|send|wire)\b[^.!?\n]{0,48}(?:\b(?:fees?|taxes?|shipping|deposit)\b|\$[0-9])", text):
+        flag("advance_fee")
+    return findings
+
+
 def check_credential_asks(text: str) -> list[dict]:
     lower = text.lower()
     found = [p for p in CREDENTIAL_PHRASES if p in lower]
@@ -199,13 +233,15 @@ def check_phishtank(urls: list[str]) -> list[dict]:
 
 
 def run_heuristics(text: str) -> dict:
+    request_text = without_safety_reminders(text.lower())
     urls = extract_urls(text)
     findings = (
         check_phishtank(urls)
         + check_domain_mismatch(text, urls)
         + check_suspicious_tlds(urls)
         + check_urgency(text)
-        + check_credential_asks(text)
+        + check_credential_asks(request_text)
+        + check_requests(request_text)
         + check_sender_spoofing(text)
         + check_homoglyphs(urls)
         + check_shortened_urls(urls)
@@ -222,6 +258,9 @@ def run_heuristics(text: str) -> dict:
             unique.append(f)
 
     score = sum(3 if f["severity"] == "high" else 2 if f["severity"] == "medium" else 1 for f in unique)
+    # Direct secret disclosure and upfront prize fees merit a strong warning alone.
+    if any(f["type"] in {"secret_request", "advance_fee", "gift_transfer"} for f in unique):
+        score = max(6, score)
     return {"findings": unique, "score": score, "urls": urls}
 
 
