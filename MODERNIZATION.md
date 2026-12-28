@@ -35,8 +35,18 @@ English rules and OCR are used even with the Spanish interface.
 
 The browser sends text, mode and AI choice to FastAPI. Links are never visited.
 Remove private material before submitting. Results expose fixed signal names, not raw findings.
-Redaction is best effort. Review the exact message and signal fields before opting into AI.
-A second POST resends the text to FastAPI, which recomputes the masked fields and adds a fixed instruction.
+The original text goes to the server. Browser OCR uses same-origin assets, checks MIME, signature,
+size and decoded dimensions, then lets you edit before submitting. PNG dimensions are also checked
+before decoding. Large JPEGs can still consume browser memory while decoding. The server accepts
+only bounded JSON. Submitted addresses and findings render as inert text.
+
+For optional AI the server removes links and masks personal information before classifying context.
+Only fixed category labels and rule identifiers are sent with the system instruction, even if masking
+misses a name or token. Review these categories and provider names before opting in. They can still
+reveal sensitive topics. The second POST resends text to CyberCoach and must match the recomputed
+preview and providers. This consistency check does not authenticate callers. Providers see the same
+limited evidence as the rules, so agreement is not independent confirmation. Only fixed risk labels
+are accepted. Provider failures leave the rule result available.
 Only server environment variables enable external calls. OPENROUTER_API_KEY enables two model votes.
 ANTHROPIC_API_KEY replaces the first with direct Anthropic, optionally using ANTHROPIC_MODEL.
 Anthropic alone enables one vote. Votes are advisory and never override rules.
@@ -47,3 +57,15 @@ rolling day, up to two calls per review). Restarting resets them. Before hosting
 shared quota, abuse controls, proxy request limits, HTTPS, and disable body and query logging across
 all layers. Generate and review the npm lockfile on a network-enabled machine. Verify the production
 Next.js build, browser OCR, provider integration and accessibility before any cutover.
+
+## Release checklist
+
+- Keep the API bound to loopback behind the same-origin front end. Verify response headers and
+  avoid logging payloads at every proxy, tracing service and error collector.
+- Add authenticated abuse controls and account-level spend caps before enabling shared keys.
+  The global in-memory limit is vulnerable to exhaustion by one caller. A direct caller can
+  reproduce a consent request. Keep keys unset for public demos.
+- Install and audit dependencies on a trusted network, pin a reviewed lockfile and verify
+  provenance of the local OCR language file. Test malformed and large files on current phones.
+- Check the real Next.js build for hydration and keyboard navigation. Confirm no outbound
+  navigation on pasted links and no AI traffic before preview acceptance.
