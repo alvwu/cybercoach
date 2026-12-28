@@ -51,6 +51,11 @@ export function connect(){
     high:t("High risk of a scam","Alto riesgo de estafa")
   })[v];
   const evidence:Record<string,string[]>={
+    secret_request:["Request to share a secret","Solicitud de un dato secreto"],
+    gift_purchase:["Request to buy gift cards","Solicitud de tarjetas de regalo"],
+    gift_transfer:["Request for gift card details","Solicitud de datos de una tarjeta"],
+    money_request:["Request to send money","Solicitud de dinero"],
+    advance_fee:["Payment tied to a prize","Pago por un premio"],
     urgency:["Pressure to act quickly","Presión para actuar rápido"],
     credential_ask:["Mentions passwords or sensitive details","Menciona datos personales o claves"],
     domain_mismatch:["A link differs from a brand mentioned","Enlace distinto a la marca mencionada"],
@@ -85,7 +90,7 @@ export function connect(){
     put("heading",t("Pause. Check.","Pausa. Revisa."));
     put("act",t("Act.","Actúa."));
     put("subtitle",t("Spot the warning signs before you reply, send money or share a password.","Detecta señales antes de responder, enviar dinero o compartir una clave."));
-    put("question",t("What feels off?","¿Qué te preocupa?"));
+    put("question",t("Let’s take a look.","¿Qué te preocupa?"));
     put("private",t("Before you send","Antes de enviar"));
     put("sample",t("Try a sample","Ver ejemplo"));
     get("size").setAttribute("aria-label", t("Larger text","Texto grande"));
@@ -106,9 +111,14 @@ export function connect(){
     put("again",t("New check","Otra revisión"));
     put("rules",demo?t("SAMPLE • RULES","EJEMPLO • REGLAS"):t("PATTERN CHECK","PATRONES"));
     put("risk",level(result.level));
-    put("note",t("Patterns can be misleading. We can’t confirm who sent this.","Los patrones pueden engañar. No sabemos quién lo envió."));
+    put("note",mode==="url"?t("We checked the address without opening it. We can’t verify the site.","Revisamos la dirección sin abrirla. No podemos verificar el sitio."):t("This is an assessment. We can’t verify who sent it.","Los patrones pueden engañar. No sabemos quién lo envió."));
     put("why",t("What stood out","Señales"));
     const why:Record<string,string>={
+      secret_request:t("A code or password could let someone sign in as you.","Un código o clave permite entrar en tu cuenta."),
+      gift_purchase:t("A gift card can be hard to recover once someone uses it.","Recuperar el dinero de una tarjeta usada puede ser difícil."),
+      gift_transfer:t("A photo of the code can be enough to spend the balance.","Una foto del código puede bastar para gastar el saldo."),
+      money_request:t("This might be someone you know. Check with them another way before paying.","Podría ser alguien conocido. Confirma por otro medio antes de pagar."),
+      advance_fee:t("An offer that asks you to pay before collecting a prize is a warning sign.","Pagar antes de recibir un premio es una señal de alerta."),
       urgency:t("A deadline can rush you into skipping a safety check.","La prisa puede impedir que verifiques."),
       credential_ask:t("Someone could use login details to take over an account.","Alguien podría usar tus datos para acceder a tu cuenta."),
       ip_address_url:t("An IP address makes the organization behind a link harder to recognize.","Una dirección IP dificulta reconocer a la organización."),
@@ -119,7 +129,7 @@ export function connect(){
       homoglyph:t("A small spelling change can imitate a familiar site.","Una letra puede imitar otro sitio."),
       excessive_subdomains:t("Long names can hide the part that identifies the site.","Un nombre largo puede ocultar el dominio.")
     };
-    const signals=preview.signals;
+    const signals=preview.signals.filter(s=>!(s==="credential_ask"&&preview.signals.includes("secret_request")));
     get("signals").textContent="";
     for(const s of signals){
       const item=document.createElement("li"), title=document.createElement("b");
@@ -127,15 +137,28 @@ export function connect(){
       item.append(title,why[s]||"");
       get("signals").append(item);
     }
-    if(!signals.length)list("signals",[t("No familiar warning signs. New scams can slip through.","Sin señales conocidas. Podría ser una estafa nueva.")]);
+    if(!signals.length)list("signals",[t("Nothing stood out in this check. Some scams are hard to spot.","Sin señales conocidas. Podría ser una estafa nueva.")]);
     put("next",t("Your next steps","Qué hacer ahora"));
-    const credentials=signals.includes("credential_ask");
+    const secret=signals.includes("secret_request");
+    const credentials=secret||signals.includes("credential_ask");
+    const gift=signals.includes("gift_purchase")||signals.includes("gift_transfer");
+    const payment=gift||signals.includes("money_request")||signals.includes("advance_fee");
     const link=mode==="url"||signals.some(s=>s.includes("url")||s.includes("domain")||s==="homoglyph"||s==="suspicious_tld");
-    const steps=[
+    const steps=result.level==="few"?[
+      mode==="url"?t("If you weren’t expecting this link, ask the sender first.","Si no esperabas este enlace, consulta al remitente."):
+        t("Does this fit what you expected from the sender?","¿Es lo que esperabas del remitente?"),
+      t("If anything feels off, check with them another way.","Si algo te preocupa, confirma por otro medio.")
+    ]:payment&&!credentials?[
+      gift?t("Keep the card and its code to yourself.","No compartas la tarjeta ni su código."):
+        t("Hold off on sending money.","Espera antes de pagar."),
+      t("Call the person or organization using a number you already know.","Llama a la persona o entidad con un número conocido."),
+      t("Already paid? Contact your payment provider or card issuer right away.","¿Ya pagaste? Contacta al proveedor de pago o emisor de la tarjeta.")
+    ]:[
       credentials?t("Keep passwords and codes private.","No compartas claves ni códigos."):
-        signals.includes("urgency")?t("Pause before replying or paying.","Espera antes de responder o pagar."):t("Verify the source independently.","Verifica la fuente por separado."),
+        signals.includes("urgency")?t("Pause before replying or paying.","Espera antes de responder o pagar."):t("Check who sent it using a contact you trust.","Verifica la fuente por separado."),
       link?t("Skip the link. Open the official app yourself.","Evita el enlace. Abre la aplicación oficial."):t("Call a number you already trust.","Llama a un número de confianza."),
-      credentials?t("Already shared a password? Change it in the official app.","Si compartiste una clave, cámbiala en la aplicación oficial."):t("Report suspicious requests through the official support channel.","Informa al canal de asistencia oficial si sospechas fraude.")
+      secret?t("Already sent a code or password? Contact the account provider through its official app now.","¿Ya compartiste el código o clave? Contacta al proveedor por su aplicación oficial."):
+      credentials?t("If you need to sign in, go straight to the official app.","Si necesitas entrar, abre la aplicación oficial."):t("Report suspicious requests through the official support channel.","Informa al canal de asistencia oficial si sospechas fraude.")
     ];
     get("action").textContent="";
     steps.forEach((step,i)=>{
@@ -147,7 +170,7 @@ export function connect(){
     });
     const expected={high:"HIGH",few:"LOW",caution:"UNCLEAR"}[result.level];
     const valid=votes.filter(v=>v!=="UNAVAILABLE");
-    put("comparison",!votes.length?t("Rules only • No AI review requested.","Solo reglas • Sin revisión de IA."):
+    put("comparison",!votes.length?t("We checked for known patterns. No AI was used.","Solo reglas • Sin revisión de IA."):
       !valid.length?t("AI unavailable. Showing rules only.","IA no disponible. Solo reglas."):
       result.level==="caution"||valid.includes("UNCLEAR")?t("Inconclusive comparison. Verify independently.","Comparación no concluyente. Verifica por separado."):
       valid.every(v=>v===expected)?t("Available AI estimates match the rules. Errors are still possible.","La IA disponible coincide con las reglas. Puede haber errores."):
