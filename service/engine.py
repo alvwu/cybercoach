@@ -172,7 +172,7 @@ def check_excessive_subdomains(urls: list[str]) -> list[dict]:
         domain = get_domain(url)
         if domain:
             parts = domain.split(".")
-            if len(parts) >= 4:
+            if len(parts) >= 4 and not all(part.isdigit() for part in parts):
                 findings.append({
                     "type": "excessive_subdomains",
                     "detail": f'URL has suspicious number of subdomains: {domain}',
