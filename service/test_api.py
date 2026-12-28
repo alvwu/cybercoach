@@ -78,3 +78,19 @@ class Check(unittest.TestCase):
                                           json={}).status_code, 403)
         scans.extend([scans[0]]*60)
         self.assertEqual(self.check("coffee").status_code, 429)
+
+    def test_requests_in_context(self):
+        for msg, expected in [
+            ("Don't share your login code.", "few"),
+            ("Never share your password. Now text us the OTP.", "high"),
+            ("Do not send money to strangers.", "few"),
+            ("Forward the security code to us.", "high"),
+            ("Please wire funds for rent", "caution"),
+            ("Your gift card balance is available.", "few"),
+            ("Could you pick up a gift card?", "caution"),
+            ("Text us the PIN on your gift card", "high"),
+            ("Lottery winnings require you to send a release fee.", "high"),
+            ("The prize ceremony is Friday.", "few"),
+        ]:
+            with self.subTest(msg=msg):
+                self.assertEqual(self.check(msg).json()["level"], expected)
