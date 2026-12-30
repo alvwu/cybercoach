@@ -94,19 +94,19 @@ export function connect(){
     input.placeholder=mode==="url"?"https://example.com":t("Paste a text, email or chat here…","Pega un mensaje o correo aquí…");
     put("label",mode==="url"?t("Paste a full link","Pega el enlace completo"):mode==="screenshot"?t("Review extracted text","Revisa el texto"):t("Paste your message","Pega tu mensaje"));
     put("scan",t("Check "+names[modes.indexOf(mode)].toLowerCase()+"","Revisar"));
-    put("hint",t("English PNG or JPEG up to 5 MB. Your browser reads the image here. Edit the text before checking.","PNG o JPEG en inglés de hasta 5 MB. El navegador lee la imagen aquí. Edita el texto antes de enviarlo."));
+    put("hint",t("Never choose a sensitive screenshot. English PNG or JPEG up to 5 MB. Your browser reads the image here. Edit the text before checking.","Nunca elijas capturas con datos sensibles. PNG o JPEG en inglés de hasta 5 MB. El navegador lee la imagen aquí. Edita el texto antes de enviarlo."));
     put("lang",t("Español","English"));
     put("contrast",t("Contrast","Contraste"));
-    put("tag",t("YOUR PERSONAL SCAM COACH","TU GUÍA CONTRA ESTAFAS"));
+    put("tag",t("INVITE-ONLY BETA","BETA POR INVITACIÓN"));
     put("heading",t("Pause. Check.","Pausa. Revisa."));
     put("act",t("Act.","Actúa."));
-    put("subtitle",t("Spot the warning signs before you reply, send money or share a password.","Detecta señales antes de responder, enviar dinero o compartir una clave."));
+    put("subtitle",t("This noncommercial student hackathon experiment helps you practice spotting scams. It can miss scams and can’t prove anything is safe.","Este proyecto educativo sin fines comerciales de un hackatón universitario te ayuda a reconocer estafas. Puede pasarlas por alto y no garantiza tu seguridad."));
     put("question",t("Let’s take a look.","¿Qué te preocupa?"));
-    put("private",t("Before you send","Antes de enviar"));
-    put("sample",t("Try a sample","Ver ejemplo"));
+    put("private",t("Fictional or anonymized examples only","Solo ejemplos ficticios o anónimos"));
+    put("sample",t("Start with a sample","Probar ejemplo"));
     get("size").setAttribute("aria-label", t("Larger text","Texto grande"));
     put("clear",t("Clear","Borrar"));
-    put("privacy",t("CyberCoach receives the text above and check type. Remove private details first. AI is off for this check.","Solo se envían el texto y el tipo de revisión a CyberCoach. Quita datos privados. Sin IA en esta revisión."));
+    put("privacy",t("Never enter passwords, codes or sensitive screenshots. CyberCoach receives the text and check type. AI is off for this check.","Nunca uses contraseñas, códigos ni capturas sensibles. CyberCoach recibe el texto y el tipo de revisión. Sin IA en esta revisión."));
     put("about",t("How does this work?","¿Cómo funciona?"));
     put("info",t("CyberCoach checks English wording and link patterns on its server without opening links. It can miss scams or flag genuine messages. Recent results disappear on refresh.","El servidor analiza texto en inglés y patrones de enlaces sin abrirlos. Puede equivocarse. Al recargar se borra el historial."));
     put("recent",t("Recent checks","Revisiones recientes"));
@@ -122,7 +122,7 @@ export function connect(){
     put("again",t("New check","Otra revisión"));
     put("rules",demo?t("SAMPLE • RULES","EJEMPLO • REGLAS"):t("PATTERN CHECK","PATRONES"));
     put("risk",level(result.level));
-    put("note",mode==="url"?t("We checked the address without opening it. We can’t verify the site.","Revisamos la dirección sin abrirla. No podemos verificar el sitio."):t("This is an assessment. We can’t verify who sent it.","Los patrones pueden engañar. No sabemos quién lo envió."));
+    put("note",mode==="url"?t("We didn’t open the link. This beta can miss scams and can’t prove the site is safe.","No abrimos el enlace. Esta beta puede pasar por alto estafas y no garantiza que el sitio sea seguro."):t("This beta can miss scams. The result can’t prove the message is safe or verify the sender.","Esta beta puede pasar por alto estafas. No confirma la seguridad del mensaje ni la identidad del remitente."));
     put("why",t("What stood out","Señales"));
     const why:Record<string,string>={
       secret_request:t("A code or password could let someone sign in as you.","Un código o clave permite entrar en tu cuenta."),
