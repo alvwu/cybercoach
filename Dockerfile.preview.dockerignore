@@ -1,0 +1,16 @@
+**
+!web/
+!web/package.json
+!web/package-lock.json
+!web/next.config.mjs
+!web/assets.mjs
+!web/app/
+!web/app/page.tsx
+!web/app/layout.tsx
+!web/app/scanner.ts
+!web/app/style.css
+!service/
+!service/requirements.txt
+!service/api.py
+!service/engine.py
+!service/restricted.py
