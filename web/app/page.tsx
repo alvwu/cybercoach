@@ -11,9 +11,9 @@ export default function Home(){
     </header>
     <article id="coach">
       <div className="intro">
-        <small id="tag">YOUR PERSONAL SCAM COACH</small>
+        <small id="tag">INVITE-ONLY BETA</small>
         <h1><span id="heading">Pause. Check.</span> <em id="act">Act.</em></h1>
-        <p id="subtitle">Spot the warning signs before you reply, send money or share a password.</p>
+        <p id="subtitle">This noncommercial student hackathon experiment helps you practice spotting scams. It can miss scams and can’t prove anything is safe.</p>
         <svg className="art" aria-hidden="true" viewBox="0 0 490 275">
           <defs>
             <linearGradient id="paper" x2="0.8" y2="1"><stop stopColor="#fffdf1"/><stop offset="1" stopColor="#a6dfda"/></linearGradient>
@@ -46,18 +46,18 @@ export default function Home(){
         </svg>
       </div>
       <section id="form">
-        <h2 id="question">What feels off?</h2>
+        <h2 id="question">Let’s take a look.</h2>
         <div className="modes">
           <button id="message" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 4H20V17H10L4 21Z M8 9H16M8 13H13"/></svg><span>Message</span></button>
           <button id="url" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 15L15 9M10 8L14 4A4.3 4.3 0 0 1 20 10L16 14M8 10L4 14A4.3 4.3 0 0 0 10 20L14 16"/></svg><span>Link</span></button>
           <button id="screenshot" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 18L10 12L14 16L18 12L21 15M8 8H10"/></svg><span>Screenshot</span></button>
         </div>
-        <div id="upload" hidden><p id="hint"></p><input type="file" id="image" accept="image/png,image/jpeg" aria-label="Screenshot" /></div>
-        <div className="row"><label htmlFor="input" id="label">Paste your message</label><button id="sample">Try a sample</button></div>
-        <textarea id="input" maxLength={4000} spellCheck={false} placeholder="Paste a text, email or chat here…" />
+        <div id="upload" hidden><p id="hint"></p><input type="file" id="image" aria-describedby="hint private privacy" accept="image/png,image/jpeg" aria-label="Screenshot" /></div>
+        <div className="row"><label htmlFor="input" id="label">Paste your message</label><button id="sample">Start with a sample</button></div>
+        <textarea id="input" aria-describedby="private privacy" autoComplete="off" maxLength={4000} spellCheck={false} placeholder="Paste a text, email or chat here…" />
         <div className="row"><button id="clear">Clear</button><output id="count">0 / 4,000</output></div>
-        <div className="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg><div><b id="private">Before you send</b><p id="privacy">Only the text above goes to CyberCoach. Remove private details first. AI is off.</p></div></div>
-        <button id="scan" className="primary">Check message</button>
+        <div className="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg><div><b id="private">Fictional or anonymized examples only</b><p id="privacy">Never enter passwords, codes or sensitive screenshots. CyberCoach receives the text and check type. AI is off for this check.</p></div></div>
+        <button id="scan" aria-describedby="private privacy" className="primary">Check message</button>
         
       </section>
       <section id="result" hidden>
