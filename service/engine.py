@@ -1,5 +1,6 @@
 """CyberCoach rules from app.py by Kai, Yaza, Minh and Alvin. See root LICENSE."""
 import re
+import unicodedata
 
 PHISHTANK_URLS: set[str] = set()
 
@@ -49,10 +50,13 @@ def check_domain_mismatch(text: str, urls: list[str]) -> list[dict]:
     findings = []
     for trusted in TRUSTED_DOMAINS:
         brand = trusted.split(".")[0]
-        if re.search(brand, text, re.IGNORECASE):
+        if re.search(r"\b" + re.escape(brand) + r"\b", text, re.IGNORECASE):
             for url in urls:
                 domain = get_domain(url)
-                if domain and brand not in domain:
+                if domain and ("." + trusted + ".") in ("." + domain + "."):
+                    if not (domain == trusted or domain.endswith("." + trusted)):
+                        findings.append({"type": "brand_decoy", "detail": "Embedded brand domain", "severity": "high"})
+                elif domain and brand not in domain:
                     findings.append({
                         "type": "domain_mismatch",
                         "detail": f'Mentions "{brand}" but links to "{domain}"',
@@ -90,7 +94,7 @@ def check_urgency(text: str) -> list[dict]:
 # protective clause so an appended request is still checked.
 def without_safety_reminders(text: str) -> str:
     return re.sub(
-        r"\b(?:never|do not|don['’]t)\s+(?:send|share|give|disclose)\s+"
+        r"\b(?:(?:will )?never|do not|don['’]t)\s+(?:send|share|give|disclose|ask for)\s+"
         r"(?:(?:your|a|the)\s+)?(?:passwords?|(?:one[- ]time |verification |security |login |access )?codes?|otp)"
         r"(?:\s+(?:or|and)\s+(?:your\s+)?(?:passwords?|(?:one[- ]time |verification |security |login |access )?codes?|otp))?\b",
         " ", text, flags=re.I)
@@ -105,7 +109,7 @@ def check_requests(text: str) -> list[dict]:
     text = re.sub(r"\b(?:never|do not|don['’]t)\s+(?:send|tell|text|give|share|forward|read|reply with|buy|pay|wire|transfer)\b", " ", text)
     request = r"\b(?:send|tell|text|give|share|forward|read|reply with)\s+"
     secret = r"(?:password|otp|(?:one[- ]time|verification|security|login|access) code)s?\b"
-    if re.search(request + r"(?:(?:me|us|your|the|a|my)\s+){0,3}" + secret, text):
+    if re.search(request + r"(?:(?:me|us|your|the|a|my|current|new)\s+){0,3}" + secret, text):
         flag("secret_request")
     gift = re.search(r"\bgift\s*cards?\b", text)
     if gift and re.search(r"\b(?:buy|purchase|get|pick up)\b[^.!?\n]{0,45}\bgift\s*cards?\b", text):
@@ -118,6 +122,47 @@ def check_requests(text: str) -> list[dict]:
             r"\b(?:pay|deposit|send|wire)\b[^.!?\n]{0,48}(?:\b(?:fees?|taxes?|shipping|deposit)\b|\$[0-9])", text):
         flag("advance_fee")
     return findings
+
+
+# Require multiple cues within a short passage. No matching text is sent to models.
+CONTEXT_RULES = {
+    "collection_link": (r"\b(?:tolls?|peajes?|redelivery|re-delivery|parcel|package|postage|envío)\b",
+                        r"fees?|charge|pay|penalt|unpaid|cobro|multa|cargo",
+                        r"\blink\b|https?://|sms|enlace|text message"),
+    "work_deposit": (r"\b(?:jobs?|tasks?|work|gig|commissions?|earnings|wages|recruiter|salary)\b",
+                     r"deposit|top up|t0p up|unlock|release|prepay|pay first",
+                     r"crypto|usdt|bitcoin|wallet|release|withdraw|unlock"),
+    "coerced_payment": (r"arrest|jail|investigator|police|federal|tax officer|arresto|government",
+                         r"crypto|cripto|prepaid|gift card|bitcoin|wallet|wire transfer"),
+    "remote_support": (r"remote access|screen shar|share (?:my|your) screen|virus|infected|computer locked",
+                       r"bank|support|technician|call|phone|pop.up|verification"),
+    "macro_request": (r"enable (?:content|macros?)|allow macros?", r"invoice|debt|payment|refund|attachment"),
+    "refund_return": (r"overpa(?:id|yment)|refund", r"ship|send back|return cash|cash back|wire back"),
+    "investment_pitch": (r"guaranteed|risk.free|double (?:the|your|my)", r"profits?|returns?|invest|trading"),
+    "social_payment": (r"online|dating|never met|before we (?:can )?meet",
+                       r"wire transfer|send cash|gift cards?|crypto|money transfer"),
+    "pin_request": (r"\bpin\b", r"asks? for|wants?|reply|send|text me|give me|share with"),
+    "review_needed": (r"invoice|attachment|transaction|subscription|charge|delivery attempt|job|benefits",
+                      r"attached|review|reschedule|was (?:this|that)|renewal|offer|interested|part.time|confirm"),
+}
+
+
+def context_findings(text: str) -> list[dict]:
+    # Overlapping windows bound the distance between unrelated cues.
+    result = []
+    windows = [text[i:i+240] for i in range(0, len(text), 120)]
+    for kind, patterns in CONTEXT_RULES.items():
+        matches = [w for w in windows if all(re.search(p, w) for p in patterns)]
+        if not matches:
+            continue
+        if kind == "remote_support" and not any(
+                re.search(r"virus|infected|locked|bank|verification|password|payment", w)
+                for w in matches):
+            # A scheduled support call alone cannot establish impersonation.
+            kind = "review_needed"
+        result.append({"type": kind, "detail": kind,
+                       "severity": "medium" if kind == "review_needed" else "high"})
+    return result
 
 
 def check_credential_asks(text: str) -> list[dict]:
@@ -233,7 +278,7 @@ def check_phishtank(urls: list[str]) -> list[dict]:
 
 
 def run_heuristics(text: str) -> dict:
-    request_text = without_safety_reminders(text.lower())
+    request_text = without_safety_reminders(unicodedata.normalize("NFKC", text).casefold())
     urls = extract_urls(text)
     findings = (
         check_phishtank(urls)
@@ -242,6 +287,7 @@ def run_heuristics(text: str) -> dict:
         + check_urgency(text)
         + check_credential_asks(request_text)
         + check_requests(request_text)
+        + context_findings(request_text)
         + check_sender_spoofing(text)
         + check_homoglyphs(urls)
         + check_shortened_urls(urls)
@@ -259,7 +305,9 @@ def run_heuristics(text: str) -> dict:
 
     score = sum(3 if f["severity"] == "high" else 2 if f["severity"] == "medium" else 1 for f in unique)
     # Direct secret disclosure and upfront prize fees merit a strong warning alone.
-    if any(f["type"] in {"secret_request", "advance_fee", "gift_transfer"} for f in unique):
+    if any(f["type"] in {"secret_request", "advance_fee", "gift_transfer", "brand_decoy",
+                         "collection_link", "work_deposit", "coerced_payment", "macro_request",
+                         "refund_return", "pin_request", "remote_support"} for f in unique):
         score = max(6, score)
     return {"findings": unique, "score": score, "urls": urls}
 
