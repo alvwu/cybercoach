@@ -108,7 +108,11 @@ async def opinion(provider, model, key, data):
 
 
 @app.post("/api/check")
-async def check(request: Request):
+async def local_check(request: Request):
+    return await check(request, allow_ai=os.getenv("ENABLE_PROVIDER_REVIEW") == "1")
+
+
+async def check(request: Request, *, allow_ai: bool):
     limit(scans, 60, 60)
     if request.headers.get("content-type", "").split(";")[0] != "application/json":
         raise HTTPException(415)
@@ -130,8 +134,8 @@ async def check(request: Request):
     score = result["score"]
     level = "high" if score >= 6 else "caution" if signals else "few"
     models = []
-    router = os.getenv("OPENROUTER_API_KEY")
-    direct = os.getenv("ANTHROPIC_API_KEY")
+    router = os.getenv("OPENROUTER_API_KEY") if allow_ai else None
+    direct = os.getenv("ANTHROPIC_API_KEY") if allow_ai else None
     if direct:
         models.append(("Anthropic", os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-20250514"), direct))
     elif router:
