@@ -34,7 +34,7 @@ class Check(unittest.TestCase):
         self.assertEqual(self.check("a"*4001).status_code, 400)
         self.assertEqual(self.check("a"*26000).status_code, 413)
 
-    @patch.dict("os.environ", {"ANTHROPIC_API_KEY":"mock", "OPENROUTER_API_KEY":"mock"}, clear=True)
+    @patch.dict("os.environ", {"ENABLE_PROVIDER_REVIEW":"1", "ANTHROPIC_API_KEY":"mock", "OPENROUTER_API_KEY":"mock"}, clear=True)
     @patch("httpx.AsyncClient.post")
     def test_providers(self, post):
         request = httpx.Request("POST", "https://example.invalid")
