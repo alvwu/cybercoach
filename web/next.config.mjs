@@ -1,4 +1,7 @@
-export default {
+export default process.env.RESTRICTED_EXPORT === "1" ? {
+  output: "export",
+  poweredByHeader: false
+} : {
   poweredByHeader: false,
   async headers() {
     return [{source:"/:path*", headers:[
