@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: cybercoach-restricted-test
+    runtime: docker
+    branch: modernization
+    dockerfilePath: ./Dockerfile.preview
+    dockerContext: .
+    plan: free
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PREVIEW_PASSWORD
+        sync: false
