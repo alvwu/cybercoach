@@ -46,7 +46,7 @@ export function connect(){
   const t=(a:string,b:string)=>es?b:a;
   const put=(id:string,value:string)=>{get(id).textContent=value};
   const level=(v:Level)=>({
-    few:t("Few warning signs","Pocas señales de alerta"),
+    few:t("No clear warning signs","Sin coincidencia clara"),
     caution:t("Pause and verify","Verifica antes de actuar"),
     high:t("High risk of a scam","Alto riesgo de estafa")
   })[v];
@@ -56,6 +56,17 @@ export function connect(){
     gift_transfer:["Request for gift card details","Solicitud de datos de una tarjeta"],
     money_request:["Request to send money","Solicitud de dinero"],
     advance_fee:["Payment tied to a prize","Pago por un premio"],
+    collection_link:["Payment link for travel or delivery","Enlace de cobro"],
+    work_deposit:["Paying to get paid","Pago para cobrar"],
+    coerced_payment:["Pressure to move money","Presión para pagar"],
+    remote_support:["Possible support impersonation","Posible suplantación"],
+    macro_request:["Request to enable active content","Contenido activo"],
+    refund_return:["Unusual refund request","Reembolso inusual"],
+    investment_pitch:["Promises about returns","Ganancias prometidas"],
+    social_payment:["Online contact and payment","Contacto en línea y pago"],
+    pin_request:["Request for a PIN","Solicitud de PIN"],
+    review_needed:["Check the context","Revisa el contexto"],
+    brand_decoy:["A brand name inside another address","Marca dentro de otra dirección"],
     urgency:["Pressure to act quickly","Presión para actuar rápido"],
     credential_ask:["Mentions passwords or sensitive details","Menciona datos personales o claves"],
     domain_mismatch:["A link differs from a brand mentioned","Enlace distinto a la marca mencionada"],
@@ -119,6 +130,17 @@ export function connect(){
       gift_transfer:t("A photo of the code can be enough to spend the balance.","Una foto del código puede bastar para gastar el saldo."),
       money_request:t("This might be someone you know. Check with them another way before paying.","Podría ser alguien conocido. Confirma por otro medio antes de pagar."),
       advance_fee:t("An offer that asks you to pay before collecting a prize is a warning sign.","Pagar antes de recibir un premio es una señal de alerta."),
+      collection_link:t("A small charge can lead to a fake checkout.","Un cobro pequeño puede llevarte a una página falsa."),
+      work_deposit:t("A deposit to release wages is a warning sign.","Desconfía de depósitos para liberar salarios."),
+      coerced_payment:t("Threats paired with hard-to-reverse payments deserve a second check.","Verifica las amenazas y los pagos irreversibles."),
+      remote_support:t("Someone with screen access could see your account details.","Compartir la pantalla puede revelar tus datos."),
+      macro_request:t("An attachment could run unwanted software.","Un adjunto puede ejecutar programas."),
+      refund_return:t("A supposed refund can be used to ask for real cash.","Un reembolso falso puede costarte dinero."),
+      investment_pitch:t("A promise of easy profits deserves scrutiny.","Revisa las promesas de ganancias fáciles."),
+      social_payment:t("Money sent to someone you haven’t met may be hard to recover.","Puede ser difícil recuperar el dinero."),
+      pin_request:t("Sharing a PIN could give someone access to your money.","Tu PIN permite acceder a tus fondos."),
+      review_needed:t("This could be routine. Were you expecting it?","¿Esperabas este aviso?"),
+      brand_decoy:t("The familiar name isn’t at the end of the host name.","El nombre conocido no está al final del dominio."),
       urgency:t("A deadline can rush you into skipping a safety check.","La prisa puede impedir que verifiques."),
       credential_ask:t("Someone could use login details to take over an account.","Alguien podría usar tus datos para acceder a tu cuenta."),
       ip_address_url:t("An IP address makes the organization behind a link harder to recognize.","Una dirección IP dificulta reconocer a la organización."),
@@ -137,24 +159,29 @@ export function connect(){
       item.append(title,why[s]||"");
       get("signals").append(item);
     }
-    if(!signals.length)list("signals",[t("Nothing stood out in this check. Some scams are hard to spot.","Sin señales conocidas. Podría ser una estafa nueva.")]);
+    if(!signals.length)list("signals",[t("This check can miss scams. Verify requests for money or access another way.","Sin señales conocidas. Podría ser una estafa nueva.")]);
     put("next",t("Your next steps","Qué hacer ahora"));
-    const secret=signals.includes("secret_request");
+    const secret=signals.includes("secret_request")||signals.includes("pin_request");
     const credentials=secret||signals.includes("credential_ask");
     const gift=signals.includes("gift_purchase")||signals.includes("gift_transfer");
-    const payment=gift||signals.includes("money_request")||signals.includes("advance_fee");
+    const payment=gift||signals.includes("money_request")||signals.includes("advance_fee")||
+      signals.some(s=>["collection_link","work_deposit","coerced_payment","social_payment","refund_return","investment_pitch"].includes(s));
     const link=mode==="url"||signals.some(s=>s.includes("url")||s.includes("domain")||s==="homoglyph"||s==="suspicious_tld");
     const steps=result.level==="few"?[
       mode==="url"?t("If you weren’t expecting this link, ask the sender first.","Si no esperabas este enlace, consulta al remitente."):
         t("Does this fit what you expected from the sender?","¿Es lo que esperabas del remitente?"),
       t("If anything feels off, check with them another way.","Si algo te preocupa, confirma por otro medio.")
+    ]:signals.includes("remote_support")||signals.includes("macro_request")?[
+      t("Don’t grant access or enable anything in the attachment.","No concedas acceso ni habilites el adjunto."),
+      t("Close the request. Contact support through the official app.","Cierra la solicitud. Usa el soporte oficial."),
+      t("Already gave access? Use another device to contact your bank or IT team.","Si diste acceso, contacta a tu banco o soporte desde otro dispositivo.")
     ]:payment&&!credentials?[
       gift?t("Keep the card and its code to yourself.","No compartas la tarjeta ni su código."):
         t("Hold off on sending money.","Espera antes de pagar."),
       t("Call the person or organization using a number you already know.","Llama a la persona o entidad con un número conocido."),
       t("Already paid? Contact your payment provider or card issuer right away.","¿Ya pagaste? Contacta al proveedor de pago o emisor de la tarjeta.")
     ]:[
-      credentials?t("Keep passwords and codes private.","No compartas claves ni códigos."):
+      credentials?t("Keep passwords, PINs and codes private.","No compartas claves ni códigos."):
         signals.includes("urgency")?t("Pause before replying or paying.","Espera antes de responder o pagar."):t("Check who sent it using a contact you trust.","Verifica la fuente por separado."),
       link?t("Skip the link. Open the official app yourself.","Evita el enlace. Abre la aplicación oficial."):t("Call a number you already trust.","Llama a un número de confianza."),
       secret?t("Already sent a code or password? Contact the account provider through its official app now.","¿Ya compartiste el código o clave? Contacta al proveedor por su aplicación oficial."):
